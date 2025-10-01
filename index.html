@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Instituto - Carnet PWA</title>
+
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2b6cb0"/>
+
+  <style>
+    :root {
+      --primary-student: #b71c1c;
+      --primary-prof: #1b5e20;
+      --bg: #f5f7fb;
+      --card-h: 720px;
+    }
+    body {
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;
+      background: var(--bg);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:100vh;
+    }
+    .app {width:100%;max-width:420px;padding:18px}
+
+    /* Login */
+    .login {background:#fff;border-radius:14px;padding:22px;box-shadow:0 6px 18px rgba(20,20,40,0.08);}
+    .login h1 {margin:0 0 12px;font-size:20px}
+    .field {margin-bottom:12px}
+    input{width:100%;padding:12px;border-radius:8px;border:1px solid #ddd;font-size:16px}
+    button{width:100%;padding:12px;border-radius:10px;border:0;background:#2b6cb0;color:#fff;font-weight:600;font-size:16px}
+    .muted{font-size:13px;color:#666;margin-top:10px;text-align:center}
+
+    /* App shell */
+    .shell{position:relative;width:100%;height:calc(var(--card-h) - 40px);max-height:78vh;margin-top:6px;overflow:hidden;border-radius:12px;background:#fff;box-shadow:0 8px 28px rgba(10,20,40,0.08);}
+    .swipe-wrap{display:flex;width:200%;height:100%;transition:transform .25s ease;touch-action:pan-y}
+    .page{width:50%;padding:18px;box-sizing:border-box;height:100%;overflow:auto}
+
+    .brand{display:flex;align-items:center;gap:12px}
+    .brand img{height:36px}
+
+    .card-view{margin-top:18px;border-radius:12px;padding:16px;text-align:center;background:linear-gradient(180deg,#fff,#fafafa);border:1px solid #eee}
+    .avatar{width:120px;height:120px;border-radius:999px;object-fit:cover;margin:6px auto;border:6px solid #ccc}
+    .name{font-weight:700;font-size:20px;margin-top:8px}
+    .id{color:#666;margin-top:4px}
+    .role{margin:12px auto 6px;display:inline-block;padding:8px 12px;border-radius:8px;color:#fff;font-weight:700}
+
+    .qbox{display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:18px}
+    .qtitle{font-weight:700}
+    .barcode svg{width:100%;max-width:260px}
+    .hint{font-size:13px;color:#777;margin-top:10px;text-align:center}
+
+    .student .avatar{border-color:var(--primary-student)}
+    .student .role{background:var(--primary-student)}
+    .prof .avatar{border-color:var(--primary-prof)}
+    .prof .role{background:var(--primary-prof)}
+
+    .top-actions{position:absolute;top:8px;right:10px;z-index:5}
+    .link-btn{background:transparent;border:0;color:#2b6cb0;font-weight:600;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+
+    <!-- LOGIN -->
+    <div id="loginScreen" class="login">
+      <h1>Ingreso - Instituto (Prototipo)</h1>
+      <div class="field">
+        <label for="user">Usuario</label>
+        <input id="user" type="text" placeholder="estudiante | docente" autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="pass">Contraseña</label>
+        <input id="pass" type="password" placeholder="est | adm" autocomplete="current-password">
+      </div>
+      <button id="loginBtn">Entrar</button>
+      <div class="muted">Usuarios: <strong>estudiante/est</strong> o <strong>docente/adm</strong></div>
+    </div>
+
+    <!-- APP SHELL -->
+    <div id="appShell" style="display:none">
+      <div class="shell">
+        <div class="top-actions"><button id="logoutBtn" class="link-btn">Cerrar sesión</button></div>
+        <div id="swipeContainer" class="swipe-wrap">
+          <!-- Carnet -->
+          <div class="page">
+            <div class="brand"><img src="icons/icon-192.png"><div><strong>Instituto</strong><div style="font-size:12px;color:#666">Carnet digital</div></div></div>
+            <div id="cardView" class="card-view student">
+              <img id="avatar" class="avatar" src="https://via.placeholder.com/300x300.png?text=Foto">
+              <div class="name" id="name">Nombre Apellido</div>
+              <div class="id" id="userid">ID 000000</div>
+              <div id="roleBadge" class="role">Estudiante</div>
+              <div style="margin-top:8px" id="qrMini"></div>
+              <div class="hint">Desliza ↔ para ver el QR de pago</div>
+            </div>
+          </div>
+          <!-- QR de pago -->
+          <div class="page">
+            <div class="brand"><img src="icons/icon-192.png"><div><strong>Instituto</strong><div style="font-size:12px;color:#666">Pago</div></div></div>
+            <div class="card-view">
+              <div class="qbox">
+                <div class="qtitle">QR de pago</div>
+                <div id="qrcodeLarge"></div>
+                <div class="barcode" id="barcodeBox"></div>
+                <div class="hint">Muestra este QR en caja o escanéalo.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="text-align:center;margin-top:10px;color:#666;font-size:13px">Prototipo PWA</div>
+    </div>
+
+  </div>
+
+  <!-- Librerías -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+
+  <script>
+    const credentials = {
+      "estudiante": { password:"est", role:"student", name:"Camilo Mora", id:"589236789", photo:"https://i.pravatar.cc/300?img=5" },
+      "docente": { password:"adm", role:"prof", name:"Diana Pérez", id:"589236790", photo:"https://i.pravatar.cc/300?img=12" }
+    };
+
+    const loginBtn=document.getElementById("loginBtn");
+    const userInp=document.getElementById("user");
+    const passInp=document.getElementById("pass");
+    const loginScreen=document.getElementById("loginScreen");
+    const appShell=document.getElementById("appShell");
+    const logoutBtn=document.getElementById("logoutBtn");
+    const swipeWrap=document.getElementById("swipeContainer");
+
+    const avatar=document.getElementById("avatar");
+    const nameLabel=document.getElementById("name");
+    const idLabel=document.getElementById("userid");
+    const roleBadge=document.getElementById("roleBadge");
+    const cardView=document.getElementById("cardView");
+    const qrMini=document.getElementById("qrMini");
+    const qrcodeLarge=document.getElementById("qrcodeLarge");
+    const barcodeBox=document.getElementById("barcodeBox");
+
+    loginBtn.addEventListener("click",()=>{
+      const u=userInp.value.trim(), p=passInp.value;
+      if(credentials[u] && credentials[u].password===p){
+        showApp(credentials[u]);
+      } else alert("Credenciales inválidas");
+    });
+    logoutBtn.addEventListener("click",()=>{
+      appShell.style.display="none";loginScreen.style.display="block";userInp.value="";passInp.value="";
+    });
+
+    function showApp(user){
+      renderCard(user);
+      loginScreen.style.display="none";appShell.style.display="block";
+      setPage(0,false);
+    }
+
+    function renderCard(user){
+      avatar.src=user.photo;
+      nameLabel.textContent=user.name;
+      idLabel.textContent="ID "+user.id;
+      roleBadge.textContent=user.role==="student"?"Estudiante":"Profesor";
+      cardView.classList.remove("student","prof");cardView.classList.add(user.role);
+
+      qrMini.innerHTML="";new QRCode(qrMini,{text:user.id,width:80,height:80});
+      qrcodeLarge.innerHTML="";
+      const payload=JSON.stringify({type:"payment",user:user.id,amount:150000,currency:"COP",ts:Date.now()});
+      new QRCode(qrcodeLarge,{text:payload,width:240,height:240});
+      barcodeBox.innerHTML="<svg id='barcode-svg'></svg>";
+      JsBarcode("#barcode-svg",user.id,{format:"CODE128",lineColor:"#000",width:2,height:90,displayValue:true});
+    }
+
+    let currentPage=0;
+    function setPage(p,animated=true){
+      currentPage=p;
+      swipeWrap.style.transition=animated?"transform .25s ease":"none";
+      swipeWrap.style.transform=p===0?"translateX(0%)":"translateX(-50%)";
+    }
+
+    let startX=0,currentX=0,isDown=false;
+    swipeWrap.addEventListener("touchstart",e=>{startX=e.touches[0].clientX;isDown=true;swipeWrap.style.transition="none"},{passive:true});
+    swipeWrap.addEventListener("touchmove",e=>{if(!isDown)return;currentX=e.touches[0].clientX;},{passive:true});
+    swipeWrap.addEventListener("touchend",e=>{isDown=false;const dx=currentX-startX;if(Math.abs(dx)>40){if(dx<0)setPage(1);else setPage(0);}else setPage(currentPage);});
+  
+  
+  
+  if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js')
+    .then(reg => console.log('SW registrado', reg))
+    .catch(err => console.error('Error registrando SW', err));
+}
+
+  
+  
+  </script>
+</body>
+</html>
+
